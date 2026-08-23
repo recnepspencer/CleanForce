@@ -3,6 +3,19 @@
 CleanForce changes are judged against the reusable platform specification and
 public contracts, not against source-product behavior.
 
+From a fresh clone, create and activate an environment, then install the editable package with its
+development and optional integration dependencies:
+
+```bash
+python -m venv .venv
+# Activate .venv using the normal command for the current shell.
+python -m pip install -e ".[all,dev]"
+python scripts/check_platform.py fast
+```
+
+An agent may invoke the environment's Python directly instead of activating it. Install the
+pre-commit hook with `python -m pre_commit install` when using it as a local Git checkout.
+
 Use focused tests while editing. The canonical lanes are:
 
 ```bash
@@ -52,3 +65,5 @@ Keep application business domains, provider credentials, SSO trust and claim
 mapping, infrastructure, and deployment outside the reusable packages.
 Transplant provenance is historical context only and is not part of the
 development loop.
+
+For change placement and evidence selection, use the [authoring guide](authoring-guide.md).

@@ -208,6 +208,7 @@ names.
 
 ```text
 CleanForce/
+├── AGENTS.md                                           [agent entrypoint and guardrails]
 ├── pyproject.toml                                      [retain and harden]
 ├── README.md                                           [revise]
 ├── .pre-commit-config.yaml                             [revise]
@@ -262,6 +263,7 @@ CleanForce/
     ├── architecture/backend-platform.md                [durable architecture guide]
     ├── authentication.md                               [public auth contract]
     ├── extension-points.md                             [project adapter contract]
+    ├── authoring-guide.md                              [change placement and evidence selection]
     ├── contributor-workflow.md                         [local/CI workflow]
     ├── transplant-provenance.json                      [concise retained-source record]
     └── coding-guidelines/
@@ -525,6 +527,8 @@ Implementation must deliver and verify these durable documents:
 
 - `README.md`, for installation, supported versions, minimal consumer setup, canonical checks, and
   links to deeper authorities;
+- `AGENTS.md` and `docs/authoring-guide.md`, for the shortest correct route from a fresh clone to
+  change placement, repository boundaries, and proportionate verification;
 - `docs/architecture/backend-platform.md`, for package ownership, composition roots, dependency
   direction, public facades, effects, and extension boundaries;
 - `docs/authentication.md`, for local login, recovery, session lifecycle, reauthentication,

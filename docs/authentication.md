@@ -93,7 +93,7 @@ Install the extra and provide the application-owned values in the deployment
 environment:
 
 ```bash
-python -m pip install "cleanforce-backend-platform[saml]"
+python -m pip install ".[saml]"
 ```
 
 The relevant settings are prefixed with `IDENTITY_PROVIDER_` and

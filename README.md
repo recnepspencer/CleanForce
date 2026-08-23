@@ -73,3 +73,6 @@ external-effect adapters.
 
 See [the architecture guide](docs/architecture/backend-platform.md),
 [authentication contract](docs/authentication.md), and [extension points](docs/extension-points.md).
+
+Agents and contributors should start with [AGENTS.md](AGENTS.md) and the compact
+[authoring guide](docs/authoring-guide.md).
