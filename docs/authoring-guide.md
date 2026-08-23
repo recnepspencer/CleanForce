@@ -35,6 +35,24 @@ modules can change and should not become documented consumer imports accidentall
 Use `release` as well when the change can affect installation, dependencies, migrations, package
 data, public examples, or the wheel/sdist boundary.
 
+## Route and OpenAPI authority
+
+Create the application API with `backend_platform.api.create_api`, declare routes with
+`define_http_endpoint` or the higher-level request/resource endpoint helpers, and expose that API
+from the root URL configuration. Materializing `api.urls` rejects any executable API operation
+that has no matching platform declaration.
+
+The same governed API generates its OpenAPI document:
+
+```bash
+python manage.py generate_platform_openapi --output generated/openapi.json
+```
+
+If the consuming project commits that document, add
+`python manage.py generate_platform_openapi --output generated/openapi.json --check` to its own
+drift checks. Ordinary Django URLs such as an admin or health endpoint are not API routes and are
+outside this OpenAPI contract.
+
 ## Public boundary example
 
 A consumer registers a job through the facade:
@@ -86,6 +104,7 @@ needed. Common ownership signals are:
 - product-neutrality failure: source-product meaning leaked into shipped code, metadata, or docs;
 - composition failure: handwritten executable source exceeded 400 physical lines;
 - migration drift: model state changed without its owner migration;
+- undeclared route: executable API behavior bypassed the platform endpoint helpers;
 - clean-consumer failure: the built artifact depends on checkout state, optional undeclared code,
   or consumer configuration.
 

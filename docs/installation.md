@@ -78,6 +78,17 @@ urlpatterns = [
 Add consumer-owned domain routers to this same API. Do not import private platform modules or copy
 the example project's settings into the package.
 
+All routes on this governed API must be registered through the public CleanForce endpoint helpers.
+Raw Ninja decorators and `add_api_operation()` calls are rejected when the API materializes. Generate
+the complete OpenAPI document at any time with:
+
+```bash
+python manage.py generate_platform_openapi --output generated/openapi.json
+```
+
+Use `--check` in the consuming project's drift lane only when that project commits the document.
+Ordinary non-API Django URLs are outside the OpenAPI contract.
+
 ## Migrate and check
 
 ```bash

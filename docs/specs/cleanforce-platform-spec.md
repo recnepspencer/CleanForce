@@ -415,6 +415,8 @@ The required release gates are:
 - configured type checking over stable public contract and diagnostic value modules, where
   annotations are an enforceable interface rather than a guess about dynamic framework internals;
 - package and public-facade dependency checks;
+- closed-world API route checks that reject executable operations without a platform declaration
+  and keep the governed route graph generatable as OpenAPI;
 - product/source neutrality over shipped source, public documentation, metadata, and artifacts;
 - the 400-line handwritten executable-source limit;
 - Django system checks and migration drift;
@@ -704,17 +706,19 @@ The platform effort is accepted only when all of the following are true:
    database/infrastructure choices, and deployment remain outside the reusable packages.
 7. Generic platform capabilities retained by CleanForce have public contracts,
    honest owners, tests appropriate to their boundary, and no hidden product dependency.
-8. The direct release gates in Section 10 run through the canonical local and CI commands.
-9. Applicable format, lint, type, Django system, migration drift, unit, integration,
+8. Every executable route on the governed API has one platform declaration and appears in the
+   OpenAPI document generated from that same API; undeclared API operations fail materialization.
+9. The direct release gates in Section 10 run through the canonical local and CI commands.
+10. Applicable format, lint, type, Django system, migration drift, unit, integration,
    constitutional, packaging, and release checks pass in their declared supported
    environments. No test layer or version cell exists merely to increase test count or certify
    another test.
-10. Declared generated outputs are reproducible from named canonical inputs and drift is detected.
-11. Required documentation exists, has one authority per subject, and executable examples are
+11. Declared generated outputs are reproducible from named canonical inputs and drift is detected.
+12. Required documentation exists, has one authority per subject, and executable examples are
     exercised by the ordinary tests or clean consumer rather than a separate documentation judge.
-12. No handwritten executable source file exceeds 400 physical lines.
-13. No rule in this effort requires foreign-key-less cross-domain references.
-14. The repository contains no committed caches, bytecode, local databases, build directories,
+13. No handwritten executable source file exceeds 400 physical lines.
+14. No rule in this effort requires foreign-key-less cross-domain references.
+15. The repository contains no committed caches, bytecode, local databases, build directories,
     distributions, editable-install metadata, credentials, or other generated development residue.
 
 Passing inherited scaffold tests or building a wheel once does not satisfy these criteria. The

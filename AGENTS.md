@@ -21,6 +21,8 @@ compatibility target, or behavioral oracle.
 - `examples/django_consumer` demonstrates composition; it is not package configuration authority.
 - public imports come from the nearest package facade. Do not make consumers depend on private
   implementation modules.
+- API routes are declared through `backend_platform.api` endpoint helpers. Raw Ninja route
+  registration is rejected when the governed API materializes.
 
 If a feature requires a product domain, organization model, provider choice, deployment topology,
 or source-repository behavior, it does not belong in CleanForce.

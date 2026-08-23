@@ -82,9 +82,11 @@ responsible for broker credentials, process topology, connection limits, and dep
 
 CleanForce currently commits no generated OpenAPI document, client, route graph, or other derived
 artifact. Therefore the repository has no generated-output drift command beyond Django migration
-drift. The `generate_compiled_api_artifacts` management command is a consumer tool: when an
-installing project chooses to commit its generated OpenAPI or TypeScript output, that project owns
-the factory path, destination, and corresponding `--check` invocation. A future CleanForce-owned
+drift. The documented `create_api` surface is closed-world: every executable API operation must
+have a platform route declaration, and `generate_platform_openapi` renders that same root API.
+Consumers of the sealed compiled-HTTP surface may instead use `generate_compiled_api_artifacts`
+for its OpenAPI and TypeScript artifacts. When an installing project commits generated output, that
+project owns the destination and corresponding `--check` invocation. A future CleanForce-owned
 generated artifact must name its canonical input and be added to `check_platform.py full` in the
 same change.
 

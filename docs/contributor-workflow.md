@@ -38,7 +38,8 @@ only applicable repository drift check. The compiled-HTTP artifact management co
 installing projects that choose to generate and commit their own OpenAPI or TypeScript output; it
 does not make a `generated/` directory part of CleanForce. Add a drift command to `full` only in
 the same change that introduces a real CleanForce-owned generated artifact and names its canonical
-input.
+input. The ordinary documented API uses `generate_platform_openapi`; its route graph rejects
+executable operations that bypass the platform endpoint declarations.
 
 ## Release evidence
 

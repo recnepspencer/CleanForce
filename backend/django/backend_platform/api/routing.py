@@ -185,25 +185,41 @@ def _validate_manifest_route_coverage(manifest: RouteManifest) -> None:
     compiled_pairs = {
         (entry.route.method, entry.route.structural_shape) for entry in manifest.compiled_entries
     }
-    missing_pairs = declared_pairs - compiled_pairs
-    if not missing_pairs:
-        return
-    method, shape = sorted(missing_pairs)[0]
-    missing_route = next(
-        route
-        for route in declared_routes
-        if route.method == method and route.structural_shape == shape
-    )
-    raise PlatformDeclarationError(
-        "Compiled route graph diverged from declared route topology.",
-        code="route_graph_manifest_divergence",
-        detail={
-            "missing_route": {
-                "method": missing_route.method,
-                "path": missing_route.path,
+    if missing_pairs := declared_pairs - compiled_pairs:
+        method, shape = sorted(missing_pairs)[0]
+        missing_route = next(
+            route
+            for route in declared_routes
+            if route.method == method and route.structural_shape == shape
+        )
+        raise PlatformDeclarationError(
+            "Compiled route graph diverged from declared route topology.",
+            code="route_graph_manifest_divergence",
+            detail={
+                "missing_route": {
+                    "method": missing_route.method,
+                    "path": missing_route.path,
+                },
             },
-        },
-    )
+        )
+
+    if undeclared_pairs := compiled_pairs - declared_pairs:
+        method, shape = sorted(undeclared_pairs)[0]
+        undeclared_entry = next(
+            entry
+            for entry in manifest.compiled_entries
+            if entry.route.method == method and entry.route.structural_shape == shape
+        )
+        raise PlatformDeclarationError(
+            "Executable API routes must be declared through CleanForce endpoint helpers.",
+            code="route_graph_undeclared_operation",
+            detail={
+                "undeclared_route": {
+                    "method": undeclared_entry.route.method,
+                    "path": undeclared_entry.route.path,
+                },
+            },
+        )
 
 
 def render_compiled_urlpatterns(api: NinjaAPI) -> list[object]:

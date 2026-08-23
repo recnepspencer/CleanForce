@@ -5,8 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from django.conf import settings
-
 from backend_platform.api.controllers import ControllerActionDescriptor
 from backend_platform.api.ninja_adapter import iter_child_router_registrations
 from backend_platform.api.route_definitions import (
@@ -71,13 +69,6 @@ def declare_route(
     declarations = list(getattr(router, _DECLARATIONS_ATTR, ()))
     declarations.append(declaration)
     setattr(router, _DECLARATIONS_ATTR, tuple(declarations))
-    if getattr(settings, "PLATFORM_DIRECT_HTTP_ROUTING", True):
-        router.add_api_operation(
-            path,
-            [method.upper()],
-            _router_callable_for_declaration(declaration),
-            response=response_contract,
-        )
     return declaration
 
 
