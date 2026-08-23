@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from backend_platform.operations.definitions import (
+    AuditDefinition,
+    AuditMetadataDefinition,
+    AuditTargetDefinition,
+    CollectionScope,
+    ConcurrencyPosture,
+    IdempotencyKeySource,
+    IdempotencyPosture,
+    MutationOperationDefinition,
+    MutationPosture,
+    OperationDefinition,
+    OperationKind,
+    OperationProblem,
+    ProblemDefinition,
+    QueryOperationDefinition,
+    RetryPosture,
+    TransactionPosture,
+    WriteSafetyPosture,
+)
+
+__all__ = [
+    "AuditDefinition",
+    "AuditTargetDefinition",
+    "AuditMetadataDefinition",
+    "CollectionScope",
+    "ConcurrencyPosture",
+    "IdempotencyKeySource",
+    "IdempotencyPosture",
+    "MutationOperationDefinition",
+    "MutationPosture",
+    "OperationDefinition",
+    "OperationKind",
+    "OperationProblem",
+    "ProblemDefinition",
+    "QueryOperationDefinition",
+    "RetryPosture",
+    "TransactionPosture",
+    "WriteSafetyPosture",
+]

@@ -1,0 +1,5 @@
+IDENTITY_CLAIMS_SESSION_KEY = "identity_claims"
+IDENTITY_SUBJECT_SESSION_KEY = "identity_subject"
+IDENTITY_EMAIL_SESSION_KEY = "identity_email"
+IDENTITY_NAME_SESSION_KEY = "identity_name"
+IMPERSONATION_SESSION_KEY = "identity_impersonation"

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "https://github.com/AuST-Group/AuST-Workspace.git",
+    "commit": "b556f3b907ff47b9e82b194fa378b633a3884697",
+    "tree": "a296c7b02792812e68cf1ceaa57f1e53644de98f"
+  },
+  "retained_roots": [
+    {
+      "source": "backend/django/backend_platform",
+      "destination": "backend/django/backend_platform",
+      "purpose": "Reusable Django platform mechanisms adapted to CleanForce contracts."
+    },
+    {
+      "source": "backend/django/apps/identity",
+      "destination": "backend/django/cleanforce_identity",
+      "purpose": "Generic identity and authentication capability adapted to consumer-owned configuration."
+    },
+    {
+      "source": "backend/django/backend_platform/migrations",
+      "destination": "backend/django/backend_platform/migrations",
+      "purpose": "Schema required by retained platform models."
+    },
+    {
+      "source": "backend/django/apps/identity/migrations",
+      "destination": "backend/django/cleanforce_identity/migrations",
+      "purpose": "Schema required by retained identity models."
+    }
+  ],
+  "non_authority": "The source repository is transplant provenance only, not a behavioral baseline, runtime dependency, compatibility target, or test oracle.",
+  "licensing": {
+    "status": "private_unlicensed",
+    "public_license": null,
+    "distribution_scope": "Private repository and private artifacts only.",
+    "notice": "No public license or redistribution permission is granted. Public publication requires a separately approved licensing and attribution change."
+  }
+}

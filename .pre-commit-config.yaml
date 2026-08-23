@@ -1,0 +1,15 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 41d2daf392fbf43341a77f24a9c6481a4b66af98 # v0.9.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: cleanforce-platform-check
+        name: CleanForce fast platform checks
+        entry: python scripts/check_platform.py fast
+        language: system
+        always_run: true
+        pass_filenames: false

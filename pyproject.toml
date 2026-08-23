@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cleanforce-backend-platform"
+version = "0.1.0"
+description = "Reusable Django backend platform and identity boundary."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "asgiref>=3.8,<4.0",
+  "Django>=5.2,<6.0",
+  "django-ninja>=1.4,<2.0",
+  "Pillow>=10.0,<13.0",
+  "pydantic[email]>=2.9,<3.0",
+  "requests>=2.32,<3.0",
+  "watchfiles>=0.24,<2.0",
+  "openapi-spec-validator>=0.7,<1.0",
+]
+
+[project.urls]
+Repository = "https://github.com/recnepspencer/CleanForce"
+Documentation = "https://github.com/recnepspencer/CleanForce/blob/main/docs/installation.md"
+
+[project.optional-dependencies]
+saml = ["python3-saml>=1.16,<2.0"]
+postgres = ["psycopg[binary]>=3.2,<4.0"]
+realtime = ["redis>=5.0,<8.0"]
+images = ["pillow-heif>=0.18,<2.0"]
+dev = [
+  "build>=1.2,<2.0",
+  "pre-commit>=4.0,<5.0",
+  "pyright>=1.1,<2.0",
+  "pytest>=8.3,<9.0",
+  "pytest-django>=4.9,<5.0",
+  "ruff>=0.9,<1.0",
+]
+all = [
+  "pillow-heif>=0.18,<2.0",
+  "python3-saml>=1.16,<2.0",
+  "psycopg[binary]>=3.2,<4.0",
+  "redis>=5.0,<8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["backend/django"]
+include = ["backend_platform*", "cleanforce_identity*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# Generic-syntax modernization is a separate compatibility/refactor track; it
+# is not part of the platform-boundary or correctness lint contract.
+ignore = ["E501", "UP046", "UP047"]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/django/*/migrations/*.py" = ["ALL"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyright]
+include = [
+  "backend/django/backend_platform/**/contracts.py",
+  "backend/django/backend_platform/**/contracts/**/*.py",
+  "backend/django/cleanforce_identity/**/contracts.py",
+  "backend/django/cleanforce_identity/**/contracts/**/*.py",
+  "backend/django/backend_platform/diagnostics.py",
+  "backend/django/backend_platform/source_coordinates.py",
+  "backend/django/backend_platform/requests/request_types.py",
+]
+exclude = ["**/__pycache__", "**/migrations/**"]
+typeCheckingMode = "basic"
+pythonVersion = "3.13"
+extraPaths = ["backend/django", "examples/django_consumer"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["backend/django", "examples/django_consumer", "scripts"]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib"
+markers = [
+  "unit: framework-free platform tests",
+  "integration: Django-backed platform tests",
+]
+norecursedirs = [".git", ".venv", "venv", "__pycache__"]
