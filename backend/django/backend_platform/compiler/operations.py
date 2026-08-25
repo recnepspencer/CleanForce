@@ -6,6 +6,7 @@ from backend_platform.application.compiled import CompiledApplicationTopology
 from backend_platform.application.definitions import (
     AdapterBinding,
     ApplicationDefinition,
+    AuthorityDefinition,
     CapabilityDefinition,
     DeploymentProfile,
     DomainDefinition,
@@ -33,6 +34,7 @@ from backend_platform.compiler.operation_validation import (
     validate_operation_contract,
     validate_write_safety,
 )
+from backend_platform.compiler.read_authorities import validate_read_authorities
 from backend_platform.compiler.topology import compile_application_topology
 from backend_platform.dependencies.compiler import (
     CompiledDependency,
@@ -97,6 +99,7 @@ class OperationCompilationEnvironment:
     capabilities: tuple[CapabilityDefinition, ...]
     invariant_definitions: tuple[DurableInvariantDefinition, ...]
     authorization_plans: tuple[AuthorizationPlanDefinition, ...]
+    authorities: tuple[AuthorityDefinition, ...]
 
 
 def _compile_application(
@@ -110,6 +113,9 @@ def _compile_application(
         item for domain in topology.domains for item in domain.authorization_plans
     )
     invariant_definitions = tuple(item for domain in topology.domains for item in domain.invariants)
+    authorities = tuple(
+        item for domain in topology.domains for item in domain.definition.authorities
+    )
     compiled: list[CompiledOperation] = []
     for domain in topology.domains:
         for member in domain.definition.operations:
@@ -121,6 +127,7 @@ def _compile_application(
                     capabilities,
                     invariant_definitions,
                     authorization_plans,
+                    authorities,
                 ),
             )
             diagnostics.extend(operation_diagnostics)
@@ -302,6 +309,7 @@ def _compile_operation(
             environment.invariant_definitions,
         )
     )
+    diagnostics.extend(validate_read_authorities(operation, environment.authorities))
     for violation in ambient_dependencies(operation.handler):
         diagnostics.append(diagnostic("operation.ambient_dependency", operation, violation))
     if diagnostics or authorization is None or execution is None:

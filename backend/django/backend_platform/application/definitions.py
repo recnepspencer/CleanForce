@@ -234,6 +234,18 @@ class DomainDefinition:
                     f"operation {operation.operation_id!r} writes an authority object "
                     "not admitted by its domain"
                 )
+            # Reads may cross domains, so only same-domain read objects can be
+            # admission-checked here; foreign reads are resolved against the
+            # whole topology by the application compiler.
+            if any(
+                id(authority) not in authorities
+                for authority in operation.read_authority_definitions
+                if authority.owner_domain == self.domain_id
+            ):
+                raise ValueError(
+                    f"operation {operation.operation_id!r} reads an authority object "
+                    "not admitted by its domain"
+                )
             if any(
                 id(invariant) not in invariants for invariant in operation.invariant_definitions
             ):

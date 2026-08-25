@@ -1,0 +1,15 @@
+{
+  "name": "cleanforce",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "targets": {
+    "test": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/cleanforce",
+        "command": ".venv\\Scripts\\python.exe -m pytest tests -q"
+      }
+    }
+  }
+}

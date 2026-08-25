@@ -160,6 +160,20 @@ class InvariantDefinitionReference(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class QueryPosture:
+    """The read half of the authority ledger.
+
+    A query names the authorities whose state it renders, exactly as a
+    mutation names the authorities it writes. Reads may cross domains —
+    rendering another domain's records is legal — so ownership is not
+    validated here; the application compiler proves every read resolves to
+    an authority some domain actually admits.
+    """
+
+    reads: tuple[AuthorityDefinitionReference, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MutationPosture:
     writes: tuple[AuthorityDefinitionReference, ...]
     audit: AuditDefinition
@@ -204,6 +218,7 @@ class OperationDefinition:
     audit_target: AuditTargetDefinition | None = None
     measurement_key: str | None = None
     written_authorities: tuple[str, ...] = ()
+    read_authorities: tuple[str, ...] = ()
     source: SourceCoordinate | None = field(
         default_factory=capture_source_coordinate,
         compare=False,
@@ -215,6 +230,11 @@ class OperationDefinition:
         repr=False,
     )
     written_authority_definitions: tuple[AuthorityDefinitionReference, ...] = field(
+        default=(),
+        compare=False,
+        repr=False,
+    )
+    read_authority_definitions: tuple[AuthorityDefinitionReference, ...] = field(
         default=(),
         compare=False,
         repr=False,
@@ -237,10 +257,12 @@ class QueryOperationDefinition(OperationDefinition):
         output: type[object],
         handler: Callable[..., object],
         authorization: AuthorizationDefinitionReference,
+        query: QueryPosture | None = None,
         collection: CollectionScope = CollectionScope.SINGLE,
         problems: tuple[ProblemDefinition, ...] = (),
     ) -> None:
         _validate_operation_references(identity, authorization, problems)
+        reads = query.reads if query is not None else ()
         super().__init__(
             operation_id=identity,
             owner_domain=identity.domain,
@@ -252,7 +274,9 @@ class QueryOperationDefinition(OperationDefinition):
             collection_scope=collection,
             problems=problems,
             audit_event=None,
+            read_authorities=tuple(item.authority_id for item in reads),
             authorization_definition=authorization,
+            read_authority_definitions=reads,
         )
 
 

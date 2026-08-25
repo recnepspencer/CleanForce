@@ -122,12 +122,18 @@ def documented_routes(
 
 def _operation(item: CompiledHttpOperation) -> dict[str, Any]:
     edge = item.definition
+    definition = item.operation.definition
     operation: dict[str, Any] = {
         "operationId": edge.operation_id,
         "summary": edge.summary,
         "tags": list(edge.tags),
         "responses": _responses(item),
+        "x-compiled-operation-kind": definition.kind.value,
     }
+    if definition.read_authorities:
+        operation["x-compiled-reads"] = sorted(definition.read_authorities)
+    if definition.written_authorities:
+        operation["x-compiled-writes"] = sorted(definition.written_authorities)
     if edge.signed_external_binding is not None:
         operation["x-compiled-signed-external"] = {
             "representation": edge.signed_external_binding.representation,

@@ -14,8 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, JsonValue
 
 from backend_platform.diagnostics import CompilationDiagnostic, fail_if_diagnostics
-from backend_platform.http.client_requests import request_expression
-from backend_platform.http.contracts import wire_name
+from backend_platform.http.contracts import EntityId, wire_name
 from backend_platform.http.definitions import (
     CompiledHttpApi,
     CompiledHttpOperation,
@@ -33,6 +32,43 @@ _IDENTIFIER = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 
 class UnsupportedClientType(TypeError):
     pass
+
+
+def brand_name(entity: str) -> str:
+    """TypeScript brand identifier for an EntityId entity ("note" → "NoteId")."""
+
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", entity):
+        raise UnsupportedClientType(
+            f"EntityId entity {entity!r} must be lower_snake to derive a brand name"
+        )
+    return "".join(word.capitalize() for word in entity.split("_")) + "Id"
+
+
+def entity_brand(annotation: object) -> str | None:
+    """Brand name for `Annotated[str, EntityId(...)]`, else None."""
+
+    if get_origin(annotation) is not Annotated:
+        return None
+    args = get_args(annotation)
+    return _marker_brand(args[0], [item for item in args[1:] if isinstance(item, EntityId)])
+
+
+def field_brand(annotation: object, metadata: tuple[object, ...]) -> str | None:
+    """Brand for a model field. Pydantic dissolves a top-level Annotated into
+    `FieldInfo.metadata`, so at field level the marker arrives beside a bare
+    `str` annotation rather than inside it."""
+
+    return _marker_brand(annotation, [item for item in metadata if isinstance(item, EntityId)])
+
+
+def _marker_brand(base: object, markers: list[EntityId]) -> str | None:
+    if not markers:
+        return None
+    if base is not str:
+        raise UnsupportedClientType("EntityId brands require a plain str base type")
+    if len(markers) > 1:
+        raise UnsupportedClientType("a field admits at most one EntityId brand")
+    return brand_name(markers[0].entity)
 
 
 def generate_typescript_client(api: CompiledHttpApi) -> str:
@@ -61,10 +97,29 @@ def build_typescript_contract(contract: type[BaseModel]) -> tuple[str, ...]:
 def build_typescript_client(api: CompiledHttpApi) -> str:
     """Compiler-only generator; failures prevent a compiled API from existing."""
 
+    from backend_platform.http.client_contracts import (
+        ENCODABLE_INPUT_LOCATIONS,
+        collect_schema_contracts,
+    )
+    from backend_platform.http.client_descriptors import (
+        descriptor_diagnostics,
+        descriptor_lines,
+        descriptor_runtime_lines,
+        manifest_lines,
+    )
+    from backend_platform.http.client_schemas import (
+        JSON_VALUE_SCHEMA_LINES,
+        effect_schema_lines,
+    )
+
     contracts = collect_model_contracts(api.operations)
     diagnostics = list(client_identity_diagnostics(api.operations, contracts))
+    diagnostics.extend(descriptor_diagnostics(api.operations))
+    effect_imports = "BigDecimal, Schema" if _contracts_reference(contracts, Decimal) else "Schema"
     lines = [
         "// Generated from CompiledHttpApi. Do not edit.",
+        "",
+        f'import {{ {effect_imports} }} from "effect";',
         "",
         "export type CompiledJsonValue = null | boolean | number | string | CompiledJsonValue[] | { [key: string]: CompiledJsonValue };",
         "",
@@ -72,6 +127,7 @@ def build_typescript_client(api: CompiledHttpApi) -> str:
     for contract in contracts:
         lines.extend(_typescript_contract(contract, diagnostics))
         lines.append("")
+    schema_lines = effect_schema_lines(collect_schema_contracts(api.operations), diagnostics)
     fail_if_diagnostics(diagnostics)
     lines.extend(
         [
@@ -111,22 +167,28 @@ def build_typescript_client(api: CompiledHttpApi) -> str:
             "",
         ]
     )
+    if any("CompiledJsonValueSchema" in line for line in schema_lines):
+        lines.extend(JSON_VALUE_SCHEMA_LINES)
+        lines.append("")
+    lines.extend(schema_lines)
+    has_binary = any(
+        item.definition.signed_external_binding is None
+        and (
+            item.definition.binary_response is not None or item.definition.file_response is not None
+        )
+        for item in api.operations
+    )
+    has_encodable = any(
+        item.definition.signed_external_binding is None
+        and item.definition.input_location in ENCODABLE_INPUT_LOCATIONS
+        for item in api.operations
+    )
+    lines.extend(descriptor_runtime_lines(has_binary, has_encodable))
     for item in api.operations:
         if item.definition.signed_external_binding is not None:
             continue
-        lines.extend(_typescript_operation(item))
-    lines.extend(
-        [
-            "export const compiledOperationFunctions = Object.freeze({",
-            *(
-                f"  {json.dumps(item.definition.operation_id)}: {_safe_identifier(item.definition.operation_id)},"
-                for item in api.operations
-                if item.definition.signed_external_binding is None
-            ),
-            "});",
-            "",
-        ]
-    )
+        lines.extend(descriptor_lines(item))
+    lines.extend(manifest_lines(api, api.operations))
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -193,72 +255,18 @@ def collect_model_contracts(
     )
 
 
-def _typescript_operation(item: CompiledHttpOperation) -> list[str]:
-    definition = item.operation.definition
-    function_name = _safe_identifier(definition.operation_id)
-    result_name = f"{function_name[:1].upper()}{function_name[1:]}Result"
-    variants = [
-        _result_variant(item, status, contract) for status, contract in item.response_contracts
-    ]
-    request = request_expression(item)
-    lines = [
-        f"export type {result_name} =",
-        *(f"  | {variant}" for variant in variants),
-        "",
-        f"// operation-id: {definition.operation_id}",
-        f"export const {function_name} = async (",
-        f"  request: CompiledRequest, input: {definition.input_contract.__name__}",
-        f"): Promise<{result_name}> => {{",
-        f"  const response = await request({request});",
-        "  switch (response.status) {",
-    ]
-    for status, contract in item.response_contracts:
-        payload = "value" if status == item.definition.success_status else "problem"
-        contract_name = (
-            "CompiledBinaryBody"
-            if payload == "value"
-            and (
-                item.definition.binary_response is not None
-                or item.definition.file_response is not None
-            )
-            else contract.__name__
-        )
-        lines.extend(
-            [
-                f"    case {status}:",
-                f"      return {{ ok: {'true' if payload == 'value' else 'false'}, "
-                f"status: {status}, {payload}: response.body as {contract_name} }};",
-            ]
-        )
-    lines.extend(
-        [
-            "    default:",
-            f"      throw new Error(`Unexpected status ${{response.status}} for "
-            f"{definition.operation_id}`);",
-            "  }",
-            "};",
-            "",
-        ]
+def _contracts_reference(contracts: tuple[type[BaseModel], ...], needle: object) -> bool:
+    def references(annotation: object) -> bool:
+        if annotation is needle:
+            return True
+        origin = get_origin(annotation)
+        return origin is not None and any(references(item) for item in get_args(annotation))
+
+    return any(
+        references(field.annotation)
+        for contract in contracts
+        for field in contract.model_fields.values()
     )
-    return lines
-
-
-def _result_variant(
-    item: CompiledHttpOperation,
-    status: int,
-    contract: type[object],
-) -> str:
-    if status == item.definition.success_status:
-        name = (
-            "CompiledBinaryBody"
-            if (
-                item.definition.binary_response is not None
-                or item.definition.file_response is not None
-            )
-            else contract.__name__
-        )
-        return f"{{ ok: true; status: {status}; value: {name} }}"
-    return f"{{ ok: false; status: {status}; problem: {contract.__name__} }}"
 
 
 def _typescript_contract(
@@ -286,7 +294,9 @@ def _typescript_contract(
         name = wire_name(field_name, field)
         optional = "" if field.is_required() else "?"
         try:
-            rendered = typescript_type(field.annotation)
+            rendered = field_brand(field.annotation, tuple(field.metadata)) or typescript_type(
+                field.annotation
+            )
         except UnsupportedClientType as error:
             diagnostics.append(
                 CompilationDiagnostic(
@@ -309,10 +319,18 @@ def typescript_type(annotation: object) -> str:
         return _SCALARS[annotation]
     if annotation is type(None):
         return "null"
-    if annotation is UUID or annotation is date or annotation is datetime or annotation is time:
+    # datetime crosses the wire as an ISO string but the generated schema
+    # decodes it to a real Date (and encodes it back), so the contract type is
+    # Date. Calendar dates and wall-clock times stay strings: JavaScript has
+    # no faithful type for them and a Date would smuggle in a timezone.
+    if annotation is datetime:
+        return "Date"
+    if annotation is UUID or annotation is date or annotation is time:
         return "string"
+    # Decimal serializes as a string in pydantic v2 JSON; BigDecimal is the
+    # only spelling that preserves its precision on the client.
     if annotation is Decimal:
-        return "number"
+        return "BigDecimal.BigDecimal"
     if isinstance(annotation, type) and issubclass(annotation, Enum):
         return " | ".join(_typescript_literal(member.value) for member in annotation)
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
@@ -320,15 +338,23 @@ def typescript_type(annotation: object) -> str:
     origin = get_origin(annotation)
     args = get_args(annotation)
     if origin is Annotated and args:
+        brand = entity_brand(annotation)
+        if brand is not None:
+            return brand
         return typescript_type(args[0])
     if origin is Literal and args:
         return " | ".join(_typescript_literal(item) for item in args)
     if origin in {Union, UnionType} and args:
         return " | ".join(sorted({typescript_type(item) for item in args}))
     if origin in {list, tuple, set, frozenset} and args:
-        return f"{typescript_type(args[0])}[]"
+        # Readonly, because the Effect Schemas emitted beside these interfaces
+        # decode collections as readonly; a mutable spelling here would make
+        # the decoded value unassignable to its own contract.
+        item = typescript_type(args[0])
+        rendered = item if _IDENTIFIER.fullmatch(item) else f"({item})"
+        return f"readonly {rendered}[]"
     if origin is dict and len(args) == 2:
-        return f"Record<{typescript_type(args[0])}, {typescript_type(args[1])}>"
+        return f"Readonly<Record<{typescript_type(args[0])}, {typescript_type(args[1])}>>"
     raise UnsupportedClientType(f"no TypeScript spelling for {annotation!r}")
 
 
@@ -348,10 +374,13 @@ def _safe_identifier(operation_id: str) -> str:
 
 __all__ = [
     "UnsupportedClientType",
+    "brand_name",
     "build_typescript_contract",
     "build_typescript_client",
     "client_identity_diagnostics",
     "collect_model_contracts",
+    "entity_brand",
+    "field_brand",
     "generate_typescript_client",
     "typescript_type",
 ]

@@ -19,28 +19,31 @@ from backend_platform.http.query_encoding import (
 _IDENTIFIER = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 
 
-def request_expression(item: CompiledHttpOperation) -> str:
+def request_expression(item: CompiledHttpOperation, base: str = "input") -> str:
+    """The wire spec expression, reading fields from the `base` variable —
+    `input` for direct inputs, the encoded value for schema-encoded ones."""
+
     edge = item.definition
     properties = [
         f"operationId: {json.dumps(edge.operation_id)}",
         f"method: {json.dumps(edge.method.value)}",
-        f"path: {_path_expression(item)}",
+        f"path: {_path_expression(item, base)}",
     ]
     if edge.input_location is HttpInputLocation.BODY:
-        properties.append("body: input")
+        properties.append(f"body: {base}")
     elif edge.input_location is HttpInputLocation.QUERY:
-        properties.append(f"query: {_query_expression(item, 'input')}")
+        properties.append(f"query: {_query_expression(item, base)}")
         properties.append(f"queryLimits: {_query_limits_expression(item)}")
     elif edge.input_location is HttpInputLocation.MULTIPART:
         properties.append(f"multipart: {_multipart_expression(item)}")
     elif edge.input_location is HttpInputLocation.COMPOSITE:
-        _append_composite(properties, item)
+        _append_composite(properties, item, base)
     if edge.binary_response is not None or edge.file_response is not None:
         properties.append('responseType: "arraybuffer"')
     return "{ " + ", ".join(properties) + " }"
 
 
-def _append_composite(properties: list[str], item: CompiledHttpOperation) -> None:
+def _append_composite(properties: list[str], item: CompiledHttpOperation, base: str) -> None:
     binding = item.definition.composite_binding
     assert binding is not None
     contract = cast(type[BaseModel], item.operation.definition.input_contract)
@@ -48,7 +51,7 @@ def _append_composite(properties: list[str], item: CompiledHttpOperation) -> Non
         properties.append(
             "body: "
             + _access(
-                "input",
+                base,
                 wire_name(
                     binding.body_field,
                     contract.model_fields[binding.body_field],
@@ -61,7 +64,7 @@ def _append_composite(properties: list[str], item: CompiledHttpOperation) -> Non
             + _query_expression(
                 item,
                 _access(
-                    "input",
+                    base,
                     wire_name(
                         binding.query_field,
                         contract.model_fields[binding.query_field],
@@ -158,7 +161,7 @@ def _form_part(contract: type[BaseModel], field_name: str) -> str:
     return f"...({value} === undefined || {value} === null ? [] : [{part}])"
 
 
-def _path_expression(item: CompiledHttpOperation) -> str:
+def _path_expression(item: CompiledHttpOperation, base: str) -> str:
     path = item.definition.path
     if item.definition.input_location not in {
         HttpInputLocation.PATH,
@@ -182,12 +185,7 @@ def _path_expression(item: CompiledHttpOperation) -> str:
             continue
         name = wire_name(field_name, field)
         token = re.compile(r"\{(?:[^{}:]+:)?" + re.escape(name) + r"\}")
-        access = name if _IDENTIFIER.fullmatch(name) else json.dumps(name)
-        replacement = (
-            f"${{encodeURIComponent(String(input[{json.dumps(name)}]))}}"
-            if access != name
-            else f"${{encodeURIComponent(String(input.{name}))}}"
-        )
+        replacement = f"${{encodeURIComponent(String({_access(base, name)}))}}"
         expression = token.sub(replacement, expression)
     return f"`{expression}`"
 

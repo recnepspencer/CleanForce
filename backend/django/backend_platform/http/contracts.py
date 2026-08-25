@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
 from backend_platform.diagnostics import CompilationDiagnostic
+
+
+@dataclass(frozen=True)
+class EntityId:
+    """Annotated marker branding a string field as one entity's identifier.
+
+    `Annotated[str, EntityId("note")]` makes the generated client emit a
+    branded Effect Schema (`NoteIdSchema`) and TypeScript type (`NoteId`),
+    so identifiers of different entities are not mutually assignable in
+    feature code. The server treats the field as a plain string; the brand
+    exists purely in the generated contract.
+    """
+
+    entity: str
 
 
 def wire_name(field_name: str, field: FieldInfo) -> str:
@@ -73,4 +89,4 @@ def contract_alias_diagnostics(
     return tuple(diagnostics)
 
 
-__all__ = ["contract_alias_diagnostics", "wire_name"]
+__all__ = ["EntityId", "contract_alias_diagnostics", "wire_name"]

@@ -133,6 +133,8 @@ def _operation_manifest(application: CompiledApplication) -> tuple[object, ...]:
                 ),
                 item.definition.audit_event,
                 asdict(item.definition.audit_target) if item.definition.audit_target else None,
+                item.definition.written_authorities,
+                item.definition.read_authorities,
                 _write_safety_manifest(item.definition.write_safety),
                 item.definition.outbox_events,
                 item.definition.measurements,
