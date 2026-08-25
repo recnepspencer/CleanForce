@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
-from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponse
 
@@ -20,17 +18,11 @@ from cleanforce_identity.authentication.errors import (
     PasswordResetUnavailableError,
 )
 from cleanforce_identity.authentication.services import (
-    build_identity_provider_saml_settings,
     build_post_login_redirect,
     cancel_reauth_challenge,
-    complete_browser_login,
-    metadata_response,
     perform_local_logout,
-    perform_logout,
     persist_authenticated_session,
     read_reauth_challenge_projection,
-    resolve_external_identity_session,
-    start_browser_login,
     start_reauth_challenge,
     verify_reauth_with_password,
 )
@@ -66,16 +58,6 @@ def password_login(request: HttpRequest, data: PasswordLoginContract) -> HttpRes
             )
         ),
     )
-    return build_post_login_redirect(request)
-
-
-def begin_browser_login(request: HttpRequest) -> HttpResponse:
-    return start_browser_login(request)
-
-
-def complete_browser_saml_login(request: HttpRequest) -> HttpResponse:
-    session_state = complete_browser_login(request)
-    persist_authenticated_session(request, resolve_external_identity_session(session_state))
     return build_post_login_redirect(request)
 
 
@@ -130,24 +112,11 @@ def consume_browser_reauth(
     )
 
 
-def read_service_provider_metadata(request: HttpRequest) -> HttpResponse:
-    return metadata_response(request)
-
-
 def end_browser_session(request: HttpRequest) -> HttpResponse:
     return perform_local_logout(request)
 
 
-def end_identity_provider_session(request: HttpRequest) -> HttpResponse:
-    return perform_logout(request)
-
-
-def read_identity_provider_saml_settings(request: HttpRequest) -> dict[str, Any]:
-    return build_identity_provider_saml_settings(request)
-
-
 def request_password_reset(data: PasswordResetRequestContract) -> PasswordResetDispatchProjection:
-    service_name = getattr(settings, "IDENTITY_PROVIDER_SERVICE_NAME", "identity provider")
     try:
         dispatch_password_reset(data.email)
     except (ImproperlyConfigured, RuntimeError) as exc:
@@ -156,12 +125,11 @@ def request_password_reset(data: PasswordResetRequestContract) -> PasswordResetD
 
     return PasswordResetDispatchProjection(
         status="sent",
-        message=f"If an account exists, a password reset link has been sent through {service_name}.",
+        message="If an account exists, a password reset link has been sent.",
     )
 
 
 def complete_password_reset(data: PasswordResetCompleteContract) -> PasswordResetCompleteProjection:
-    service_name = getattr(settings, "IDENTITY_PROVIDER_SERVICE_NAME", "identity provider")
     try:
         complete_password_reset_with_token(data.email, data.token, data.password)
     except (ImproperlyConfigured, RuntimeError) as exc:
@@ -170,5 +138,5 @@ def complete_password_reset(data: PasswordResetCompleteContract) -> PasswordRese
 
     return PasswordResetCompleteProjection(
         status="completed",
-        message=f"Your password has been updated through {service_name}.",
+        message="Your password has been updated.",
     )

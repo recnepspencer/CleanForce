@@ -33,7 +33,6 @@ ALLOWED_UNRESOLVED_DYNAMIC_IMPORT_FILES = frozenset(
         "backend/django/backend_platform/middleware/api_key_authentication.py",
         "backend/django/backend_platform/realtime/__init__.py",
         "backend/django/backend_platform/realtime/auth.py",
-        "backend/django/cleanforce_identity/authentication/providers/configuration.py",
         "backend/django/cleanforce_identity/impersonation/authorization.py",
     }
 )

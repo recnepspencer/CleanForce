@@ -24,7 +24,6 @@ Repository = "https://github.com/recnepspencer/CleanForce"
 Documentation = "https://github.com/recnepspencer/CleanForce/blob/main/docs/installation.md"
 
 [project.optional-dependencies]
-saml = ["python3-saml>=1.16,<2.0"]
 postgres = ["psycopg[binary]>=3.2,<4.0"]
 realtime = ["redis>=5.0,<8.0"]
 images = ["pillow-heif>=0.18,<2.0"]
@@ -38,7 +37,6 @@ dev = [
 ]
 all = [
   "pillow-heif>=0.18,<2.0",
-  "python3-saml>=1.16,<2.0",
   "psycopg[binary]>=3.2,<4.0",
   "redis>=5.0,<8.0",
 ]

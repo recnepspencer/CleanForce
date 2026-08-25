@@ -16,10 +16,6 @@ PROBE_SUPPORT_SOURCES = (
     REPOSITORY_ROOT / "tests" / "fixtures" / "wheel_consumer" / "probe_authentication.py",
     REPOSITORY_ROOT / "tests" / "fixtures" / "wheel_consumer" / "probe_impersonation.py",
 )
-OPTIONAL_SAML_PROBE_SOURCE = (
-    REPOSITORY_ROOT / "tests" / "fixtures" / "wheel_consumer" / "probe_optional_saml.py"
-)
-SAML_CERT_SOURCE = REPOSITORY_ROOT / "tests" / "fixtures" / "saml" / "idp-cert.pem"
 
 
 def consumer_failures(distribution: Path) -> list[str]:
@@ -31,8 +27,6 @@ def consumer_failures(distribution: Path) -> list[str]:
         not EXAMPLE_ROOT.is_dir()
         or not PROBE_SOURCE.is_file()
         or not all(path.is_file() for path in PROBE_SUPPORT_SOURCES)
-        or not OPTIONAL_SAML_PROBE_SOURCE.is_file()
-        or not SAML_CERT_SOURCE.is_file()
     ):
         return ["distribution-integrity: clean consumer fixture is incomplete"]
 
@@ -84,36 +78,6 @@ def consumer_failures(distribution: Path) -> list[str]:
                 )
                 if failure:
                     return [failure]
-
-            saml_requirement = (
-                f"cleanforce-backend-platform[saml] @ {distribution.resolve().as_uri()}"
-            )
-            failure = _run_consumer_command(
-                [
-                    python,
-                    "-I",
-                    "-m",
-                    "pip",
-                    "--isolated",
-                    "install",
-                    "--disable-pip-version-check",
-                    "--no-cache-dir",
-                    saml_requirement,
-                ],
-                cwd=consumer_root,
-                environment=environment,
-                label="optional SAML extra installation",
-            )
-            if failure:
-                return [failure]
-            failure = _run_consumer_command(
-                [python, "_wheel_consumer_saml_probe.py"],
-                cwd=consumer_root,
-                environment=environment,
-                label="optional SAML consumer probe",
-            )
-            if failure:
-                return [failure]
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             return [f"distribution-integrity: clean consumer setup failed: {exc}"]
     return []
@@ -159,8 +123,6 @@ def stage_consumer(destination: Path) -> Path:
     shutil.copy2(PROBE_SOURCE, destination / "_wheel_consumer_probe.py")
     for source in PROBE_SUPPORT_SOURCES:
         shutil.copy2(source, destination / source.name)
-    shutil.copy2(OPTIONAL_SAML_PROBE_SOURCE, destination / "_wheel_consumer_saml_probe.py")
-    shutil.copy2(SAML_CERT_SOURCE, destination / "_wheel_consumer_idp_cert.pem")
     return destination
 
 

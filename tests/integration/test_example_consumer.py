@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import builtins
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from cleanforce_identity.authentication.providers.configuration import (
-    build_identity_provider_runtime_profile,
-)
 from cleanforce_identity.authentication.services.credentials import verify_password
 from cleanforce_identity.authentication.services.recovery import (
     complete_password_reset_with_token,
@@ -23,14 +19,6 @@ def test_health_endpoint_is_available() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "backend-platform"}
-
-
-def test_identity_provider_is_disabled_without_application_configuration() -> None:
-    profile = build_identity_provider_runtime_profile()
-
-    assert profile.mode.value == "disabled"
-    assert profile.key == ""
-    assert profile.base_url is None
 
 
 @pytest.mark.django_db
@@ -108,7 +96,7 @@ def test_password_login_creates_platform_session() -> None:
 
 
 @pytest.mark.django_db
-def test_local_reauthentication_uses_platform_password_without_saml() -> None:
+def test_local_reauthentication_uses_platform_password() -> None:
     PlatformUser.objects.create_user("reauth@example.com", "correct password")
 
     client = Client()
@@ -133,18 +121,3 @@ def test_local_reauthentication_uses_platform_password_without_saml() -> None:
 
     assert verify_response.status_code == 200
     assert verify_response.json()["status"] == "verified"
-
-
-def test_local_logout_does_not_require_optional_saml_package(monkeypatch) -> None:
-    real_import = builtins.__import__
-
-    def reject_optional_saml_import(name, *args, **kwargs):
-        if name == "onelogin" or name.startswith("onelogin."):
-            raise ModuleNotFoundError("optional SAML package intentionally unavailable")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", reject_optional_saml_import)
-    response = Client().post("/api/auth/logout")
-
-    assert response.status_code == 302
-    assert response["Location"] == "/"

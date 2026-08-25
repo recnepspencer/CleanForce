@@ -13,8 +13,6 @@ def test_clean_consumer_staging_contains_only_the_external_example(tmp_path: Pat
     assert (staged / "_wheel_consumer_probe.py").is_file()
     assert (staged / "probe_authentication.py").is_file()
     assert (staged / "probe_impersonation.py").is_file()
-    assert (staged / "_wheel_consumer_saml_probe.py").is_file()
-    assert (staged / "_wheel_consumer_idp_cert.pem").is_file()
     assert "sys.path" not in (staged / "manage.py").read_text(encoding="utf-8")
     assert not (staged / "backend").exists()
     assert not (staged / "tests").exists()

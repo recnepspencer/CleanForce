@@ -3,31 +3,6 @@
 CleanForce keeps project-specific infrastructure and business meaning outside
 the reusable packages.
 
-## Identity provider adapter
-
-Set `IDENTITY_PROVIDER_ADAPTER` to a consumer-owned object implementing:
-
-```python
-class IdentityProviderAdapter(Protocol):
-    def map_claims(self, claims: Mapping[str, object]) -> ExternalIdentityClaims: ...
-    def resolve_identity(self, claims: ExternalIdentityClaims) -> IdentityProviderIdentity: ...
-```
-
-The adapter owns provider-specific claim names, local identity mapping,
-provisioning policy, and trust decisions. CleanForce validates that the
-configured object exposes both methods before using it. For SAML, the adapter
-receives the subject under `sub` plus the provider's raw attribute mapping and
-must first return provider-neutral claims, then resolve those claims to an
-existing local `user_id`. CleanForce never creates or reactivates a local user
-from provider claims. An absent adapter means no external provider adapter is
-active; local authentication remains available.
-
-Both methods are synchronous and run only after the protocol implementation has validated the
-provider response. `map_claims()` must be effect-free. `resolve_identity()` returns the UUID of an
-existing active local user; it must not rely on CleanForce to create, reactivate, or relink an
-account. Exceptions fail the login before session rotation. The consumer owns any provider API
-timeouts, credentials, and observability used inside its adapter.
-
 ## Impersonation authorization
 
 Impersonation is denied unless the consuming project sets
@@ -65,23 +40,6 @@ Authorization is synchronous and occurs before the impersonation session or life
 is created. Exceptions and malformed responses deny the operation. The consumer owns permission
 data and evidence lookup; CleanForce owns fresh reauthentication, hard safety guards, signed
 session state, expiry, and audit persistence.
-
-## SAML protocol
-
-Install `cleanforce-backend-platform[saml]` and configure the
-`IDENTITY_PROVIDER_SAML_*` settings only after the consuming project chooses
-its identity provider and supplies trust material. CleanForce configures the
-optional protocol library in strict mode with signed assertions required,
-handles its validated response/error boundary, and builds service-provider metadata.
-The ACS accepts a cross-site provider POST only after a same-session login start
-and requires the response to correlate to that request.
-The consuming project owns the provider, certificates, endpoints, callback
-origins, claim mapping, local identity resolution, provisioning, directory
-synchronization, and logout policy.
-
-The protocol adapter performs no background directory work and stores no provider credentials.
-Configuration is validated on the first enabled protocol operation, before identity effects.
-Disabled mode does not import or contact the optional protocol implementation.
 
 ## Attachment rendering and storage
 

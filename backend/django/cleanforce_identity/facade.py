@@ -6,19 +6,7 @@ from uuid import UUID
 from django.http import Http404, HttpRequest, HttpResponse
 
 from cleanforce_identity.authentication.facade import (
-    begin_browser_login as start_browser_login,
-)
-from cleanforce_identity.authentication.facade import (
-    complete_browser_saml_login as finish_browser_saml_login,
-)
-from cleanforce_identity.authentication.facade import (
     end_browser_session as perform_browser_logout,
-)
-from cleanforce_identity.authentication.facade import (
-    read_identity_provider_saml_settings as read_saml_settings,
-)
-from cleanforce_identity.authentication.facade import (
-    read_service_provider_metadata as read_saml_metadata,
 )
 from cleanforce_identity.sessions.contracts.authenticated_session import (
     AuthenticatedSessionState,
@@ -59,18 +47,6 @@ from cleanforce_identity.users.facade import (
 )
 from cleanforce_identity.users.projections.user import PlatformUserProjection
 from cleanforce_identity.users.selectors.user_records import read_user_record_by_id
-
-
-def begin_browser_login(request: HttpRequest) -> HttpResponse:
-    return start_browser_login(request)
-
-
-def complete_browser_saml_login(request: HttpRequest) -> HttpResponse:
-    return finish_browser_saml_login(request)
-
-
-def read_service_provider_metadata(request: HttpRequest) -> HttpResponse:
-    return read_saml_metadata(request)
 
 
 def end_browser_session(request: HttpRequest) -> HttpResponse:
@@ -126,10 +102,6 @@ def apply_api_key_identity(
 
 def current_user(request: HttpRequest) -> PlatformUserProjection:
     return read_authenticated_user(request)
-
-
-def read_identity_provider_saml_settings(request: HttpRequest) -> dict[str, Any]:
-    return read_saml_settings(request)
 
 
 def read_authenticated_session_payload(

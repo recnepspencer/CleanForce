@@ -1,12 +1,10 @@
 # Authentication
 
-The identity package provides a local credential path and an optional SAML
-path. They converge on the same signed Django session claims and identity
-projections.
+The identity package provides a local credential path that produces signed
+Django session claims and identity projections.
 
-The base wheel is usable without the optional SAML extra. Local password login,
-recovery, sessions, reauthentication, and logout are the default consumer path;
-provider-specific trust and SSO wiring remain application-owned.
+Local password login, recovery, sessions, reauthentication, and logout form
+the complete consumer path.
 
 ## Local password flow
 
@@ -28,16 +26,10 @@ change invalidates outstanding tokens. Expiry follows
 
 Browser session mutations use POST and require Django CSRF protection. Keep
 `SessionMiddleware` and `CsrfViewMiddleware` enabled and send the normal CSRF
-token from browser clients. The SAML ACS is the protocol exception: it accepts
-the identity provider's cross-site POST, then requires a valid signed assertion
-correlated to the login request stored in the browser session.
+token from browser clients.
 
-Reauthentication for local users verifies the same local password and does not
-contact an external identity provider.
-
-The reusable package does not launch an external-provider reauthentication
-flow. A consuming project that needs one owns that flow and its provider
-composition.
+Reauthentication verifies the user's local password against a session-bound
+challenge.
 
 ## Mounted routes
 
@@ -53,10 +45,6 @@ Mounting `cleanforce_identity.api.router` exposes these routes beneath the consu
 | `POST` | `/auth/reauth/verify-password` | Verify a local password against the challenge. |
 | `POST` | `/auth/reauth/cancel` | Cancel a challenge. |
 | `POST` | `/auth/logout` | End the local browser session. |
-| `POST` | `/auth/login` | Begin optional provider login. |
-| `POST` | `/auth/saml/acs` | Receive the cross-site, request-correlated SAML response. |
-| `POST` | `/auth/saml/sls` | Process optional provider logout. |
-| `GET` | `/auth/saml/metadata` | Return service-provider metadata. |
 | `POST` | `/auth/impersonation` | Begin an authorized impersonation session. |
 | `GET` | `/auth/impersonation` | Read the active impersonation session. |
 | `DELETE` | `/auth/impersonation` | End the active impersonation session. |
@@ -76,7 +64,7 @@ The API prefix is consumer-owned; the installation example mounts it at `/api`.
 Invalid credentials, unknown users, and inactive users share a non-enumerating denial posture.
 Malformed or expired recovery and reauthentication artifacts fail without establishing identity.
 Deactivation invalidates effective use of an existing platform session. Client-safe failures use
-stable error codes; protocol-library details and credential material are never returned.
+stable error codes; credential material is never returned.
 
 ## Impersonation
 
@@ -86,35 +74,3 @@ provenance, and lifecycle audit records. The consuming project owns the
 permission decision through `IDENTITY_IMPERSONATION_AUTHORIZER`. Impersonation
 is disabled when that setting is absent; Django staff and superuser fields do
 not grant it. See the extension-point contract for the adapter shape.
-
-## Optional SAML protocol
-
-Install the extra and provide the application-owned values in the deployment
-environment:
-
-```bash
-python -m pip install ".[saml]"
-```
-
-The relevant settings are prefixed with `IDENTITY_PROVIDER_` and
-`IDENTITY_PROVIDER_SAML_`. CleanForce configures the optional protocol library
-in strict mode, requires signed assertions, and rejects its validation errors
-before identity effects. The consuming project chooses the provider, establishes trust, supplies
-certificates, maps claims through its typed `IDENTITY_PROVIDER_ADAPTER`,
-resolves those claims to an existing local user, and owns provisioning,
-organizations, roles, directories, and deployment routing.
-CleanForce does not contain a directory reader or organization reconciler.
-
-No provider is contacted when the runtime mode is `disabled`, which is the
-default scaffold configuration.
-
-When SAML runtime mode is enabled, the consuming project must configure
-`IDENTITY_PROVIDER_ADAPTER` with both `map_claims()` and `resolve_identity()`.
-CleanForce does not create, reactivate, or relink a local user as a side effect
-of provider login.
-
-The enabled SAML boundary requires `IDENTITY_PROVIDER_ADAPTER`, a public base URL, service-provider
-entity ID, identity-provider entity ID and SSO URL, and the identity-provider signing certificate.
-Optional SLO additionally requires the project-owned logout endpoint and any signing material its
-trust policy demands. Missing or malformed trust fails before session creation, user provisioning,
-or claim mapping. The package never reads provider credentials from repository files.

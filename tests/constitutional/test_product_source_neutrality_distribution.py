@@ -112,8 +112,7 @@ def test_distribution_rejects_forbidden_runtime_resource_strings(
         b"Requires-Dist: pillow\n"
         b"Requires-Dist: pydantic\n"
         b"Requires-Dist: requests\n"
-        b"Requires-Dist: watchfiles\n"
-        b"Provides-Extra: saml\n",
+        b"Requires-Dist: watchfiles\n",
         {member: content},
     )
 

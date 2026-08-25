@@ -22,8 +22,6 @@ _BASE_METADATA = (
     "Requires-Dist: pydantic[email]<3.0,>=2.9\n"
     "Requires-Dist: requests<3.0,>=2.32\n"
     "Requires-Dist: watchfiles<2.0,>=0.24\n"
-    "Provides-Extra: saml\n"
-    'Requires-Dist: python3-saml<2.0,>=1.16; extra == "saml"\n'
 )
 _RUNTIME_MEMBERS = (
     "backend_platform/__init__.py",

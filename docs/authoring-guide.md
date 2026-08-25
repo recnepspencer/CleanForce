@@ -14,7 +14,6 @@ suite. It describes stable boundaries, not every internal module.
 | Attachments and conversion | `backend_platform/attachments` | storage vendors, credentials, and product ownership models |
 | Realtime contracts | `backend_platform/realtime` | broker selection, credentials, and process topology |
 | Local identity or sessions | `cleanforce_identity` | organizations, memberships, and application permissions |
-| Optional SAML mechanics | `cleanforce_identity/authentication` | provider choice, trust, claims, and provisioning |
 | Consumer composition example | `examples/django_consumer` | reusable runtime behavior |
 | Repository enforcement | `scripts/check_platform.py` and the direct verifier | certification ledgers and tests-of-tests |
 
@@ -114,7 +113,6 @@ must not be committed.
 ## Current limits
 
 - The supported cell is Python 3.13 and Django 5.2.x.
-- SAML is optional and disabled until a consumer supplies complete trust and mapping.
 - CleanForce owns no deployment stack or public publication workflow.
 - The repository is private and unlicensed; no public license or redistribution permission is
   granted.

@@ -6,16 +6,15 @@ CleanForce is split into three runtime ownership zones:
   audit, jobs, measurement, persistence, attachment, realtime, HTTP, and
   compiler contracts.
 - `backend/django/cleanforce_identity` owns local identity, credentials,
-  sessions, recovery, reauthentication, impersonation, and the optional SAML
-  protocol mechanics.
+  sessions, recovery, reauthentication, and impersonation mechanics.
 - `examples/django_consumer/config` is only a demonstration composition root.
   An installing project supplies its own settings, URLs, middleware, database,
-  email backend, provider trust, claim mapping, and deployment.
+  email backend, and deployment.
 
 The distribution boundary is part of the contract. The example consumer is
 executed from a temporary directory after installing the just-built wheel into
 a fresh environment. It must run without `PYTHONPATH`, editable installation,
-repository tests, or optional provider packages; the consumer owns the Django
+or repository tests; the consumer owns the Django
 composition while the wheel supplies the runtime packages and migrations.
 
 `backend_platform` never imports identity or consumer code. Identity depends
@@ -43,17 +42,12 @@ carry HTTP status, file-response, or no-content behavior.
 
 ## Extension boundary
 
-CleanForce is provider-neutral. Local email/password authentication and signed
-recovery work with no external provider configuration. A consumer may supply a
-typed `IDENTITY_PROVIDER_ADAPTER` with `map_claims()` and `resolve_identity()`
-methods when it chooses to enable an external provider. The consumer owns
-provider selection, trust, credentials, certificates, endpoints, claim
-mapping, existing-user resolution, provisioning, directory synchronization,
-and recovery policy.
-
-The platform's optional SAML extra owns protocol parsing, validation, metadata,
-and conversion into provider-neutral claims. It does not select or contact an
-identity provider when runtime mode is `disabled`.
+Local email/password authentication, signed recovery, sessions,
+reauthentication, and logout work with no external configuration.
+Consumer-owned effects enter through typed extension points such as
+`IDENTITY_IMPERSONATION_AUTHORIZER`, attachment rendering and storage
+adapters, durable job handlers, and realtime transports. The consumer owns the
+credentials, timeouts, and observability inside its adapters.
 
 ## Database ownership
 
@@ -92,7 +86,7 @@ same change.
 
 ## Operational rules
 
-1. Keep provider credentials, certificates, and deployment secrets out of
+1. Keep credentials, certificates, and deployment secrets out of
    source control.
 2. Keep application domains in the consuming project and expose their facts
    through public platform contracts.

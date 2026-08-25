@@ -2,16 +2,9 @@ from __future__ import annotations
 
 import json
 from urllib.parse import parse_qs, urlparse
-from uuid import UUID, uuid4
 
 import pytest
-from cleanforce_identity.authentication.errors import (
-    InvalidReauthRequestError,
-    InvalidSamlResponseError,
-)
-from cleanforce_identity.authentication.facade import (
-    resolve_external_identity_session,
-)
+from cleanforce_identity.authentication.errors import InvalidReauthRequestError
 from cleanforce_identity.authentication.services import credentials, reauth
 from cleanforce_identity.authentication.services.reauth import (
     REAUTH_CACHE_KEY_PREFIX,
@@ -23,7 +16,6 @@ from cleanforce_identity.authentication.services.recovery import (
     complete_password_reset_with_token,
     dispatch_password_reset,
 )
-from cleanforce_identity.contracts.providers import IdentityProviderIdentity
 from cleanforce_identity.facade import apply_api_key_identity
 from cleanforce_identity.models import PlatformUser
 from cleanforce_identity.sessions.contracts import (
@@ -31,7 +23,6 @@ from cleanforce_identity.sessions.contracts import (
     ExternalIdentityClaims,
 )
 from cleanforce_identity.sessions.facade import read_authenticated_session_state
-from cleanforce_identity.users.errors import InactiveIdentityRecordError
 from cleanforce_identity.users.selectors.user_projection import (
     resolve_authenticated_user_projection,
 )
@@ -40,75 +31,6 @@ from django.core import mail, signing
 from django.core.cache import cache
 from django.middleware.csrf import _get_new_csrf_string
 from django.test import Client, RequestFactory, override_settings
-
-
-class ExistingUserAdapter:
-    def map_claims(self, claims: dict[str, object]) -> ExternalIdentityClaims:
-        return ExternalIdentityClaims(
-            sub=str(claims["sub"]),
-            email=str(claims["email"]),
-            name=str(claims.get("name") or ""),
-        )
-
-    def resolve_identity(self, claims: ExternalIdentityClaims) -> IdentityProviderIdentity:
-        return IdentityProviderIdentity(user_id=UUID(claims.provider_subject or claims.sub))
-
-
-class UnknownIdentityAdapter(ExistingUserAdapter):
-    def resolve_identity(self, claims: ExternalIdentityClaims) -> IdentityProviderIdentity:
-        del claims
-        return IdentityProviderIdentity(user_id=uuid4())
-
-
-@pytest.mark.django_db
-@override_settings(
-    IDENTITY_PROVIDER_RUNTIME_MODE="enabled",
-    IDENTITY_PROVIDER_ADAPTER=f"{__name__}.ExistingUserAdapter",
-)
-def test_external_provider_resolution_is_existing_user_only() -> None:
-    user = PlatformUser.objects.create_user("mapped@example.com", "correct password")
-    provider_claims = AuthenticatedSessionState(
-        claims=ExternalIdentityClaims(
-            sub="provider-subject",
-            email="mapped@example.com",
-            name="Provider Name",
-            provider_subject=str(user.id),
-        )
-    )
-
-    canonical = resolve_external_identity_session(provider_claims)
-
-    assert canonical.claims.sub == str(user.id)
-    assert canonical.claims.provider_subject == str(user.id)
-
-    user.is_active = False
-    user.save(update_fields=["is_active"])
-    with pytest.raises(InactiveIdentityRecordError):
-        resolve_external_identity_session(provider_claims)
-    user.refresh_from_db()
-    assert not user.is_active
-
-
-@pytest.mark.django_db
-@override_settings(
-    IDENTITY_PROVIDER_RUNTIME_MODE="enabled",
-    IDENTITY_PROVIDER_ADAPTER=f"{__name__}.UnknownIdentityAdapter",
-)
-def test_unknown_provider_identity_cannot_create_or_relink_a_local_user() -> None:
-    before = PlatformUser.objects.count()
-    provider_claims = AuthenticatedSessionState(
-        claims=ExternalIdentityClaims(
-            sub="unknown-provider-subject",
-            email="unknown-provider@example.com",
-            name="Unknown Provider User",
-        )
-    )
-
-    with pytest.raises(InvalidSamlResponseError):
-        resolve_external_identity_session(provider_claims)
-
-    assert PlatformUser.objects.count() == before
-    assert not PlatformUser.objects.filter(email=provider_claims.claims.email).exists()
 
 
 @pytest.mark.django_db
@@ -131,28 +53,13 @@ def test_unknown_and_inactive_passwords_use_one_same_dummy_check(monkeypatch) ->
     assert checked_hashes[0] == checked_hashes[1]
 
 
-@override_settings(IDENTITY_PROVIDER_RUNTIME_MODE="disabled")
-def test_disabled_provider_routes_fail_without_touching_local_logout() -> None:
+def test_external_provider_routes_do_not_exist() -> None:
     client = Client()
 
-    provider_response = client.get("/api/auth/login")
-    assert provider_response.status_code == 405
-
-    provider_post_response = client.post("/api/auth/login")
-    assert provider_post_response.status_code == 503
-    assert provider_post_response.json()["code"] == "identity_provider_disabled"
-
-    sls_response = client.post("/api/auth/saml/sls")
-    assert sls_response.status_code == 503
-    assert sls_response.json()["code"] == "identity_provider_disabled"
-
-    acs_response = client.post("/api/auth/saml/acs", {})
-    assert acs_response.status_code == 503
-    assert acs_response.json()["code"] == "identity_provider_disabled"
-
-    metadata_response = client.get("/api/auth/saml/metadata")
-    assert metadata_response.status_code == 503
-    assert metadata_response.json()["code"] == "identity_provider_disabled"
+    assert client.post("/api/auth/login").status_code == 404
+    assert client.post("/api/auth/saml/acs", {}).status_code == 404
+    assert client.post("/api/auth/saml/sls").status_code == 404
+    assert client.get("/api/auth/saml/metadata").status_code == 404
 
     local_response = client.post("/api/auth/logout")
     assert local_response.status_code == 302
@@ -262,9 +169,7 @@ def test_identity_projection_and_api_key_claims_use_the_canonical_subject() -> N
 def test_session_mutations_require_csrf_and_are_not_available_as_get() -> None:
     client = Client(enforce_csrf_checks=True)
     protected_posts = (
-        ("/api/auth/login", None),
         ("/api/auth/reauth/start?meaning=test", None),
-        ("/api/auth/saml/sls", None),
         ("/api/auth/logout", None),
         ("/api/auth/password-login", {"email": "user@example.com", "password": "password"}),
         ("/api/auth/password-reset-request", {"email": "user@example.com"}),
@@ -283,9 +188,7 @@ def test_session_mutations_require_csrf_and_are_not_available_as_get() -> None:
         assert response.status_code == 403, path
 
     for path in (
-        "/api/auth/login",
         "/api/auth/reauth/start?meaning=test",
-        "/api/auth/saml/sls",
         "/api/auth/logout",
     ):
         assert client.get(path).status_code == 405

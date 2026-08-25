@@ -28,8 +28,7 @@ python scripts/check_platform.py release
 - `full` adds the 400-line limit, contract-layer type checking, Django checks, migration drift,
   and the direct test suite.
 - `release` builds and inspects the wheel and source distribution, then runs the clean
-  external-consumer check from the wheel. That consumer proves the base install first, then installs
-  the optional SAML extra from the same wheel and exercises its strict configuration boundary.
+  external-consumer check from the wheel.
 
 ## Generated artifacts
 
@@ -62,8 +61,8 @@ small valid case and one representative invalid case. Runtime and security
 promises are tested at their real behavior boundary. Independent QA reviewers
 judge whether that evidence is proportionate.
 
-Keep application business domains, provider credentials, SSO trust and claim
-mapping, infrastructure, and deployment outside the reusable packages.
+Keep application business domains, credentials, infrastructure, and
+deployment outside the reusable packages.
 Transplant provenance is historical context only and is not part of the
 development loop.
 

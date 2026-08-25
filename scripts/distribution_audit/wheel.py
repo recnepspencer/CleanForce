@@ -68,8 +68,8 @@ REQUIRED_RUNTIME_DEPENDENCY_NAMES = frozenset(
         "watchfiles",
     }
 )
-OPTIONAL_DEPENDENCY_NAMES = frozenset({"psycopg", "python3-saml"})
-REQUIRED_EXTRAS = frozenset({"saml"})
+OPTIONAL_DEPENDENCY_NAMES = frozenset({"psycopg"})
+REQUIRED_EXTRAS = frozenset()
 _REQUIREMENT_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 

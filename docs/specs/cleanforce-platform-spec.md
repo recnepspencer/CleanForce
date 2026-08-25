@@ -25,8 +25,7 @@ attribution, metadata, and publication change.
 The central claim is:
 
 > A consuming Django project can install CleanForce, compose the generic platform and identity
-> packages through documented public facades, use local authentication without an external
-> identity provider, opt into provider integrations through explicit project-owned adapters, and
+> packages through documented public facades, use local password authentication and sessions, and
 > rely on direct, reviewable repository checks that enforce the platform's architectural rules.
 
 ## 2. Current scaffold and validation posture
@@ -36,7 +35,7 @@ At the time this specification was authored, the CleanForce scaffold contains:
 - an installable distribution declaration named `cleanforce-backend-platform`;
 - a large `backend/django/backend_platform` package copied or derived from the source platform;
 - an `backend/django/cleanforce_identity` package with users, sessions, local password authentication,
-  password recovery, reauthentication, impersonation, and optional SAML behavior;
+  password recovery, reauthentication, and impersonation;
 - a small runnable Django `config` package;
 - initial CI, Ruff, Pyright, pre-commit, Django check, migration-drift, build, and pytest
   configuration;
@@ -67,7 +66,6 @@ This effort includes:
 - the generic identity and authentication package;
 - local email/password authentication, password recovery, sessions, logout, reauthentication,
   user lifecycle, and security-governed impersonation;
-- provider-neutral identity contracts and an optional generic SAML protocol adapter;
 - generic authorization, API composition, execution, persistence, audit, measurement, jobs,
   attachment, realtime, HTTP, compiler, diagnostics, and testing foundations that survive the
   transplant inventory and genericity review;
@@ -88,9 +86,7 @@ This effort does not include:
 - the AuST PM board, workplace, QMS, MRS, or any other AuST product or business domain;
 - AuST product routes, schemas, workflows, compatibility baselines, generated clients, fixtures,
   branding, names, sample data, or UI behavior;
-- selecting, provisioning, or operating an identity-provider vendor;
-- project credentials, certificates, secrets, public domains, callback origins, claim mappings,
-  directory mappings, tenant mappings, or provider-specific API clients;
+- project credentials, certificates, secrets, or public domains;
 - choosing Docker, Kubernetes, a cloud, a database service, a reverse proxy, a queue service, an
   email service, a websocket service, or a deployment topology for consuming projects;
 - carrying AuST's deploy workflows, branch/environment assumptions, local Authentik stack, image
@@ -239,7 +235,6 @@ CleanForce/
 │       ├── migrations/
 │       ├── contracts/
 │       ├── authentication/                             [login/logout/reauth/recovery]
-│       │   └── providers/                              [local and protocol adapters]
 │       ├── sessions/
 │       ├── users/
 │       └── impersonation/
@@ -307,7 +302,6 @@ CleanForce owns:
   identity projections;
 - local credential hashing/verification, signed and expiring recovery, session claims,
   login/logout, reauthentication, and impersonation controls;
-- provider-neutral SSO contracts and the optional SAML protocol implementation;
 - small public test helpers where they materially reduce consumer setup, plus the repository's
   direct clean-install consumer fixture; and
 - the repository's package, source, architecture, drift, and documentation verification system.
@@ -319,9 +313,6 @@ The consuming project owns:
 - Django settings composition, installed application list, root URLs, middleware order, secret
   storage, host/origin policy, database choice, email backend, queue/broker, object storage,
   realtime server, and deployment;
-- identity-provider vendor selection, account/tenant provisioning, credentials, certificates,
-  endpoints, domains, callback URLs, logout policy, claim and group mapping, directory sync,
-  provider health, and provider-specific recovery behavior;
 - application roles, permissions, policy vocabulary, organization or tenancy business models,
   and mappings from those models into generic authorization facts;
 - business-domain models, foreign keys, routes, operations, jobs, resources, and generated
@@ -357,7 +348,7 @@ semantically valid.
 
 ## 9. Authentication boundary
 
-The generic identity package must be usable without SSO. Its mandatory core is:
+The generic identity package's mandatory core is:
 
 - normalized unique login identity;
 - Django-compatible password hashing and validation;
@@ -366,39 +357,16 @@ The generic identity package must be usable without SSO. Its mandatory core is:
 - configurable delivery through a project-owned email adapter/backend;
 - browser session creation, rotation, expiration, logout, and stable authenticated claims;
 - return-target validation against project-owned policy;
-- CSRF-protected browser mutations, with signed and session-correlated protocol
-  validation for cross-site SAML callbacks;
+- CSRF-protected browser mutations;
 - reauthentication challenges with expiry and cancellation;
 - auditable, explicitly authorized impersonation with actor and subject identities preserved;
 - inactive/deleted-user denial and session invalidation behavior; and
 - stable projections that do not expose credential material.
 
-The platform may ship a generic SAML protocol extra. It owns strict protocol-library configuration,
-the validated-response/error boundary, metadata generation, and conversion into provider-neutral
-external claims. The protocol library owns XML and cryptographic validation. The
-consuming project owns the identity provider, trust establishment, certificates, endpoints,
-domains, attribute names, claim mapping, provisioning policy, directory synchronization, and
-deployment routing. No provider is contacted and no SSO route becomes operational when the
-provider is disabled or incomplete.
-
-Provider extension points must cover at least:
-
-- external credential verification when local passwords are not authoritative;
-- external claim-to-identity mapping;
-- user lookup/provisioning policy;
-- directory reading/synchronization;
-- recovery dispatch and completion;
-- login and logout return-target policy; and
-- audit emission for provider and impersonation events.
-
-OIDC or another protocol may implement the same provider contracts later, but it must not be
-advertised as supported merely because an enum value or placeholder exists. Each advertised
-protocol requires its own contract, proportionate security tests, and public documentation.
-
 Authentication establishes identity and session facts. It does not own product permissions.
 Authorization consumes authenticated facts plus project-supplied policy vocabulary. Organization,
 company, group, and application-link models copied from AuST are not automatically generic; they
-remain excluded unless implementation proves a provider-independent authentication need and this
+remain excluded unless implementation proves a generic authentication need and this
 specification is revised to assign ownership. A consuming project may expose tenant or membership
 facts through adapters without moving its business models into the identity package.
 
@@ -454,7 +422,7 @@ spec revision that names the user or operator guarantee it protects.
 
 Container and deployment enforcement is deliberately absent from the required platform gates.
 CleanForce may verify that its wheel is installable and that optional adapters are honest; it may
-not require a consuming project's container, cloud, branch environment, identity provider, or
+not require a consuming project's container, cloud, branch environment, or
 deployment topology. A future CleanForce-owned deployment artifact would require its own approved
 specification and rule family.
 
@@ -467,19 +435,15 @@ The release test must establish all of the following directly:
 
 1. The consumer migrates a fresh supported database and starts Django checks without importing the
    checkout, example config, repository tests, or undeclared dependencies.
-2. With no identity-provider configuration, no provider is contacted; a local user can authenticate,
-   receive a signed recovery token through a fake mail backend, use it once, establish/rotate a
-   session, reauthenticate, log out, and be denied after deactivation.
-3. A test provider adapter supplied only by the consumer can map externally validated claims.
-   Strict SAML settings require signed assertions, and protocol-library errors, invalid
-   configuration, unsafe returns, and a disabled provider are rejected before session or
-   provisioning effects. IdP-specific signed-response integration remains consumer-owned.
-4. Impersonation preserves actor and subject, requires explicit authority, emits an audit event,
+2. A local user can authenticate, receive a signed recovery token through a fake mail backend,
+   use it once, establish/rotate a session, reauthenticate, log out, and be denied after
+   deactivation.
+3. Impersonation preserves actor and subject, requires explicit authority, emits an audit event,
    expires/ends, and cannot be forged by session mutation.
-5. A minimal consumer domain composes through public platform facades, exercises one authorized
+4. A minimal consumer domain composes through public platform facades, exercises one authorized
    operation and one denied operation, and does not import private topology.
-6. Declared generated outputs are current with their canonical inputs.
-7. The built distribution contains only intended package data and no source-product package,
+5. Declared generated outputs are current with their canonical inputs.
+6. The built distribution contains only intended package data and no source-product package,
    credential, checkout dependency, cache, or build residue.
 
 Direct observations include HTTP/session state, database state, audit records, adapter call
@@ -497,8 +461,7 @@ installation. The platform must not multiply tests across equivalent spellings, 
 AST forms, or consumer worlds that exercise the same behavior.
 
 The release test protects against the plausible dishonest result: a package that works only from
-the checkout, carries source-product assumptions behind renamed facades, or advertises configurable
-SSO while directly depending on one provider.
+the checkout or carries source-product assumptions behind renamed facades.
 
 ## 12. CI and developer workflow
 
@@ -534,7 +497,7 @@ Implementation must deliver and verify these durable documents:
 - `docs/architecture/backend-platform.md`, for package ownership, composition roots, dependency
   direction, public facades, effects, and extension boundaries;
 - `docs/authentication.md`, for local login, recovery, session lifecycle, reauthentication,
-  impersonation, provider-disabled behavior, SAML opt-in, security failures, and project duties;
+  impersonation, security failures, and project duties;
 - `docs/extension-points.md`, for every adapter contract, configuration method, failure posture,
   sync/async semantics, and contract-test invocation;
 - `docs/contributor-workflow.md`, for fast/full/release lanes, diagnostics, generated artifacts,
@@ -623,10 +586,9 @@ boundary is complete.
 
 Required work and evidence:
 
-- complete local auth, recovery, session, reauth, impersonation, and optional SAML boundary tests;
+- complete local auth, recovery, session, reauth, and impersonation tests;
 - validate migrations and package data from a wheel-only install;
-- prove provider-disabled and injected-adapter worlds; and
-- validate the frozen Python 3.13/Django 5.2.x support cell before adding any other version;
+- validate the frozen Python 3.13/Django 5.2.x support cell before adding any other version; and
 - expose public facades and executable documentation examples.
 
 The next phase may trust installability and authentication behavior.
@@ -681,7 +643,6 @@ The following are non-waivable for release in this effort:
 - inclusion of AuST product/application code or provider credentials;
 - runtime dependence on AuST packages, projects, fixtures, or deployment infrastructure;
 - any handwritten executable source file over 400 physical lines;
-- a provider enabled with incomplete trust configuration;
 - a wheel that requires the source checkout or example project; and
 - disabled or bypassed required static, migration, runtime, or packaging gates.
 
@@ -699,11 +660,9 @@ The platform effort is accepted only when all of the following are true:
    curated public facades, and obey the declared dependency direction.
 4. The runnable example is a normal external consumer and the built wheel works without checkout
    imports, undeclared dependencies, generated residue, or special settings authority.
-5. Local authentication is complete and secure according to Section 9; provider-disabled behavior
-   is inert; the optional SAML adapter works only through consumer-owned trust and mapping
-   configuration.
-6. Project identity-provider wiring, credentials, domains, claim mappings, vendor provisioning,
-   database/infrastructure choices, and deployment remain outside the reusable packages.
+5. Local authentication is complete and secure according to Section 9.
+6. Project credentials, database/infrastructure choices, and deployment remain outside the
+   reusable packages.
 7. Generic platform capabilities retained by CleanForce have public contracts,
    honest owners, tests appropriate to their boundary, and no hidden product dependency.
 8. Every executable route on the governed API has one platform declaration and appears in the
@@ -727,7 +686,7 @@ must all cover the final implementation.
 
 ## 17. Successor handoff
 
-After acceptance, consuming projects may add business domains, provider adapters, policy
+After acceptance, consuming projects may add business domains, policy
 vocabulary, and deployment composition without moving or weakening the platform and identity
 facades. A new protocol, deployment product, compatibility promise, or platform-owned tenancy
 model requires its own specification because it changes ownership or proof obligations.

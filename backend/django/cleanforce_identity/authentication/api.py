@@ -6,7 +6,7 @@ from typing import Any
 
 from backend_platform.api import bad_request, define_http_endpoint, response_contract
 from django.http import HttpRequest, HttpResponse
-from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.views.decorators.csrf import csrf_protect
 from ninja import Router
 
 from cleanforce_identity.authentication.contracts import (
@@ -20,15 +20,11 @@ from cleanforce_identity.authentication.contracts import (
     ReauthVerifyPasswordContract,
 )
 from cleanforce_identity.authentication.facade import (
-    begin_browser_login,
     cancel_browser_reauth,
-    complete_browser_saml_login,
     complete_password_reset,
     end_browser_session,
-    end_identity_provider_session,
     password_login,
     read_browser_reauth_status,
-    read_service_provider_metadata,
     request_password_reset,
     start_browser_reauth,
     verify_browser_reauth_with_password,
@@ -45,11 +41,6 @@ def _csrf_protected(endpoint: Callable[..., Any]) -> Callable[..., Any]:
         return protected_endpoint(*args, **kwargs)
 
     return wrapper
-
-
-@_csrf_protected
-def login(request: HttpRequest) -> HttpResponse:
-    return begin_browser_login(request)
 
 
 @_csrf_protected
@@ -90,20 +81,6 @@ def reauth_verify_password(
     )
 
 
-@csrf_exempt
-def auth_callback(request: HttpRequest) -> HttpResponse:
-    return complete_browser_saml_login(request)
-
-
-@_csrf_protected
-def saml_logout_post(request: HttpRequest) -> HttpResponse:
-    return end_identity_provider_session(request)
-
-
-def metadata(request: HttpRequest) -> HttpResponse:
-    return read_service_provider_metadata(request)
-
-
 @_csrf_protected
 def logout(request: HttpRequest) -> HttpResponse:
     return end_browser_session(request)
@@ -133,7 +110,6 @@ def password_sign_in(
     return password_login(request, data)
 
 
-define_http_endpoint(router, method="post", path="/auth/login", endpoint=login)
 define_http_endpoint(router, method="post", path="/auth/reauth/start", endpoint=reauth_start)
 define_http_endpoint(
     router,
@@ -156,9 +132,6 @@ define_http_endpoint(
     endpoint=reauth_verify_password,
     response=response_contract(ReauthChallengeProjection),
 )
-define_http_endpoint(router, method="post", path="/auth/saml/acs", endpoint=auth_callback)
-define_http_endpoint(router, method="post", path="/auth/saml/sls", endpoint=saml_logout_post)
-define_http_endpoint(router, method="get", path="/auth/saml/metadata", endpoint=metadata)
 define_http_endpoint(router, method="post", path="/auth/logout", endpoint=logout)
 define_http_endpoint(
     router,

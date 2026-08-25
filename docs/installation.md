@@ -20,14 +20,8 @@ cd CleanForce
 python -m pip install .
 ```
 
-The base package includes local password authentication, recovery, sessions, reauthentication,
-and impersonation contracts. SAML is optional:
-
-```bash
-python -m pip install ".[saml]"
-```
-
-Installing the SAML extra does not configure or contact an identity provider.
+The package includes local password authentication, recovery, sessions, reauthentication,
+and impersonation contracts.
 
 ## Configure Django
 
@@ -51,7 +45,6 @@ MIDDLEWARE = [
 ]
 
 PLATFORM_DEFAULT_RETURN_URL = "/"
-IDENTITY_PROVIDER_RUNTIME_MODE = "disabled"
 ```
 
 Use a normal production `SECRET_KEY`, database, cache, email backend, and cookie policy. CleanForce
@@ -103,7 +96,6 @@ flows and security behavior.
 ## Current limits
 
 - Python versions other than 3.13 and Django versions outside 5.2.x are not currently declared.
-- SSO trust, certificates, claim mapping, provisioning, and provider routing are consumer-owned.
 - PostgreSQL, object storage, conversion, realtime, and deployment choices are optional consumer
   integrations, not installation defaults.
 - The repository is intentionally private and unlicensed. No public license or redistribution

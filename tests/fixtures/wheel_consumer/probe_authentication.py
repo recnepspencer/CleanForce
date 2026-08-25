@@ -1,4 +1,4 @@
-"""Authentication and provider checks for the isolated wheel consumer."""
+"""Authentication checks for the isolated wheel consumer."""
 
 from __future__ import annotations
 
@@ -7,52 +7,36 @@ from urllib.parse import parse_qs, urlparse
 
 
 def run_provider_configuration_checks(initial_environment_keys: frozenset[str]) -> None:
-    _assert_provider_disabled(initial_environment_keys)
-    _assert_disabled_provider_routes()
+    if any(key.startswith("IDENTITY_PROVIDER_") for key in initial_environment_keys):
+        raise AssertionError("provider configuration leaked into the default consumer environment")
+    _assert_external_provider_routes_are_absent()
     _assert_unsafe_return_target_is_rejected()
-    _assert_optional_saml_is_not_a_base_dependency()
+    _assert_saml_is_never_installed()
 
 
 def run_authenticated_checks() -> None:
-    _assert_injected_provider_resolution()
     _assert_local_authentication()
     _assert_recovery_is_single_use()
     _assert_deactivated_user_is_denied()
 
 
-def _assert_provider_disabled(initial_environment_keys: frozenset[str]) -> None:
-    from cleanforce_identity.authentication.providers.configuration import (
-        build_identity_provider_runtime_profile,
-    )
+def _assert_external_provider_routes_are_absent() -> None:
+    from django.test import Client
 
-    if any(key.startswith("IDENTITY_PROVIDER_") for key in initial_environment_keys):
-        raise AssertionError("provider configuration leaked into the default consumer environment")
-    profile = build_identity_provider_runtime_profile()
-    if profile.mode.value != "disabled":
-        raise AssertionError(f"provider runtime is not disabled by default: {profile.mode.value}")
+    client = Client()
+    for method, path in (
+        (client.post, "/api/auth/login"),
+        (client.post, "/api/auth/saml/sls"),
+        (client.post, "/api/auth/saml/acs"),
+        (client.get, "/api/auth/saml/metadata"),
+    ):
+        response = method(path, {} if path.endswith("/acs") else None)
+        if response.status_code != 404:
+            raise AssertionError(f"removed provider route still exists: {path}")
 
-
-def _assert_disabled_provider_routes() -> None:
-    from django.test import Client, override_settings
-
-    with override_settings(IDENTITY_PROVIDER_RUNTIME_MODE="disabled"):
-        client = Client()
-        for method, path in (
-            (client.post, "/api/auth/login"),
-            (client.post, "/api/auth/saml/sls"),
-            (client.post, "/api/auth/saml/acs"),
-            (client.get, "/api/auth/saml/metadata"),
-        ):
-            response = method(path, {} if path.endswith("/acs") else None)
-            if (
-                response.status_code != 503
-                or response.json().get("code") != "identity_provider_disabled"
-            ):
-                raise AssertionError(f"disabled provider route was not inert: {path}")
-
-        local_logout = client.post("/api/auth/logout")
-        if local_logout.status_code != 302 or local_logout["Location"] != "/":
-            raise AssertionError("local logout was coupled to the disabled provider")
+    local_logout = client.post("/api/auth/logout")
+    if local_logout.status_code != 302 or local_logout["Location"] != "/":
+        raise AssertionError("local logout is not available without an external provider")
 
 
 def _assert_unsafe_return_target_is_rejected() -> None:
@@ -70,57 +54,9 @@ def _assert_unsafe_return_target_is_rejected() -> None:
         raise AssertionError("hostile return target replaced the safe fallback")
 
 
-def _assert_optional_saml_is_not_a_base_dependency() -> None:
+def _assert_saml_is_never_installed() -> None:
     if importlib.util.find_spec("onelogin") is not None:
-        raise AssertionError("the base wheel unexpectedly installed the optional SAML dependency")
-
-
-def _assert_injected_provider_resolution() -> None:
-    from uuid import UUID
-
-    from cleanforce_identity.authentication.facade import (
-        resolve_external_identity_session,
-    )
-    from cleanforce_identity.authentication.providers.configuration import (
-        resolve_provider_adapter,
-    )
-    from cleanforce_identity.contracts.providers import IdentityProviderIdentity
-    from cleanforce_identity.models import PlatformUser
-    from cleanforce_identity.sessions.contracts import (
-        AuthenticatedSessionState,
-        ExternalIdentityClaims,
-    )
-    from django.test import override_settings
-
-    user = PlatformUser.objects.create_user("wheel-provider@example.com", "correct password")
-
-    class ConsumerAdapter:
-        def map_claims(self, claims: dict[str, object]) -> ExternalIdentityClaims:
-            return ExternalIdentityClaims(
-                sub=str(claims["sub"]),
-                email=str(claims["email"]),
-                name=str(claims.get("name") or ""),
-            )
-
-        def resolve_identity(self, claims: ExternalIdentityClaims) -> IdentityProviderIdentity:
-            return IdentityProviderIdentity(user_id=UUID(str(user.id)))
-
-    with override_settings(
-        IDENTITY_PROVIDER_RUNTIME_MODE="enabled",
-        IDENTITY_PROVIDER_ADAPTER=ConsumerAdapter(),
-    ):
-        adapter = resolve_provider_adapter()
-        if adapter is None:
-            raise AssertionError("consumer-injected provider adapter was not resolved")
-        mapped = adapter.map_claims(
-            {"sub": "provider-subject", "email": user.email, "name": "Provider User"}
-        )
-        canonical = resolve_external_identity_session(AuthenticatedSessionState(claims=mapped))
-
-    if canonical.claims.sub != str(user.id):
-        raise AssertionError("provider claims did not converge on the canonical local user")
-    if canonical.claims.provider_subject != "provider-subject":
-        raise AssertionError("provider provenance was not preserved separately")
+        raise AssertionError("the wheel unexpectedly installed a SAML dependency")
 
 
 def _assert_local_authentication() -> None:

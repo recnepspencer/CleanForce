@@ -16,8 +16,8 @@ compatibility target, or behavioral oracle.
 
 - `backend_platform` owns reusable platform mechanisms and contracts.
 - `cleanforce_identity` owns generic identity and authentication.
-- consuming projects own business domains, settings, URLs, authorization vocabulary, SSO trust,
-  claim mapping, credentials, infrastructure, and deployment.
+- consuming projects own business domains, settings, URLs, authorization vocabulary,
+  credentials, infrastructure, and deployment.
 - `examples/django_consumer` demonstrates composition; it is not package configuration authority.
 - public imports come from the nearest package facade. Do not make consumers depend on private
   implementation modules.
